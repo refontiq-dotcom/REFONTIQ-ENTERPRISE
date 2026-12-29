@@ -1,0 +1,69 @@
+name: Deploy — REFONTIQ Enterprise (Manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment (dev, staging, production)'
+        required: true
+        default: 'development'
+        type: choice
+        options:
+          - development
+          - staging
+          - production
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      image-name: ${{ steps.meta.outputs.tags }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Meta (image tags)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: 'ghcr.io/${{ github.repository }}'
+          tags: |
+            type=ref,event=branch
+            type=sha,prefix=
+            type=raw,value=${{ github.event.inputs.environment }}
+
+      # ── BACKEND (Rust) ──────────────────────────────────────────────────────
+      - name: Build backend Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./docker/Dockerfile.backend
+          push: false
+          tags: ${{ step.meta.outputs.tags }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # ── FRONTEND (Node) ───────────────────────────────────────────────────
+      - name: Build frontend Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./docker/Dockerfile.frontend
+          push: false
+          tags: ${{ step.meta.outputs.tags }}-${{ github.event.inputs.environment }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # ── RELEASE (GitHub Release) ───────────────────────────────────────────
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.event.inputs.environment == 'production'
+    steps:
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Release v${{ github.run_number }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
