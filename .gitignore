@@ -1,0 +1,33 @@
+# ── Rust / Cargo ──────────────────────────────────────────────────────────
+backend/target/
+**/*.rs.bk
+
+# ── Node / Frontend ───────────────────────────────────────────────────────
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# ── Environnement et secrets ──────────────────────────────────────────────
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+!backend/src/**/*.key
+
+# ── Stockage et instances locales ─────────────────────────────────────────
+infrastructure/storage/
+infrastructure/pg-test/
+*.log
+
+# ── Éditeurs / OS ──────────────────────────────────────────────────────────
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# ── Artéfacts de build ────────────────────────────────────────────────────
+dist/
+build/
+coverage/
