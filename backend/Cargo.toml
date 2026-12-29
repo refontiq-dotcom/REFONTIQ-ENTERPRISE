@@ -1,0 +1,33 @@
+[package]
+name = "refontiq-enterprise"
+version = "0.1.0"
+edition = "2021"
+description = "REFONTIQ Enterprise Management Platform — backend (monolithe modulaire)"
+license = "Proprietary"
+
+[dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+sqlx = { version = "0.8", default-features = false, features = [
+  "runtime-tokio-native-tls",
+  "postgres",
+  "migrate",
+  "macros",
+] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+dotenvy = "0.15"
+thiserror = "2"
+
+[dev-dependencies]
+tokio-test = "0.4"
+
+[profile.release]
+lto = true
+strip = true
+
+# NOTE : Pour Windows sans MSVC, développer sur une toolchain GNU (mingw).
+# Utiliser : rustup default stable-x86_64-pc-windows-gnu
+# Voir docs/TECH_STACK.md pour les détails de la chaîne de compilation.
