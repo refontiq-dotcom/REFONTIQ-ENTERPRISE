@@ -26,6 +26,9 @@ pub struct LoginResponse {
     /// Access token JWT (court cycle de vie, refreshable)
     #[serde(rename = "access_token")]
     pub access_token: String,
+    /// Refresh token JWT (longue durée, permet de renouveler l'access token)
+    #[serde(rename = "refresh_token")]
+    pub refresh_token: String,
     /// Type de JWT (pour le client, "Bearer")
     pub token_type: String,
     /// Durée de vie en secondes

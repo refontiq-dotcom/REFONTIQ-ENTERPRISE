@@ -161,8 +161,47 @@ async fn login_handler(
     Json(req): Json<modules::identity::dto::LoginRequest>,
 ) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
     let auth = modules::identity::auth::AuthService::new(state.pool().clone());
-    let resp = auth.login(&req, "127.0.0.1", "claude").await?;
-    Ok(Json(serde_json::to_value(resp).map_err(|e| crate::errors::AppError::internal(e.to_string()))?))
+
+    let user = auth
+        .get_user_by_email(&req.email)
+        .await?
+        .ok_or_else(|| crate::errors::AppError::unauthorized("Identifiants invalides"))?;
+
+    if user.status != modules::identity::dto::UserStatus::Active {
+        return Err(crate::errors::AppError::unauthorized(
+            "Compte désactivé ou en attente",
+        ));
+    }
+
+    if !modules::identity::auth::verify_password(&req.password, &user.password_hash) {
+        return Err(crate::errors::AppError::unauthorized("Identifiants invalides"));
+    }
+
+    let config = modules::identity::auth::AuthConfig::default();
+    let access_token =
+        modules::identity::auth::generate_access_token(&user.id, &user.email, &config)?;
+    let refresh_token =
+        modules::identity::auth::generate_refresh_token(&user.id, &config)?;
+
+    let resp = modules::identity::dto::LoginResponse {
+        access_token,
+        refresh_token,
+        token_type: "Bearer".to_string(),
+        expires_in: config.access_token_ttl.num_seconds(),
+        user: modules::identity::dto::UserInfo {
+            id: user.id,
+            email: user.email.clone(),
+            first_name: user.first_name.clone(),
+            last_name: user.last_name.clone(),
+            full_name: user.full_name(),
+            status: user.status,
+        },
+    };
+
+    Ok(Json(
+        serde_json::to_value(resp)
+            .map_err(|e| crate::errors::AppError::internal(e.to_string()))?,
+    ))
 }
 
 async fn refresh_handler(

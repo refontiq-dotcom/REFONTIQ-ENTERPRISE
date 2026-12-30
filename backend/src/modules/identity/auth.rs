@@ -59,47 +59,9 @@ impl AuthService {
         }
     }
 
-    /// Authentifie un utilisateur et retourne les tokens.
-    pub async fn login(
-        &self,
-        req: &LoginRequest,
-        _client_ip: &str,
-        _user_agent: &str,
-    ) -> Result<LoginResponse, AppError> {
-        let user = self
-            .user_repo
-            .find_by_email(&req.email)
-            .await?
-            .ok_or_else(|| AppError::unauthorized("Identifiants invalides"))?;
-
-        if user.status != crate::modules::identity::dto::UserStatus::Active {
-            return Err(AppError::unauthorized("Compte désactivé ou en attente"));
-        }
-
-        // Vérification du mot de passe BCrypt
-        if !verify_password(&req.password, &user.password_hash) {
-            return Err(AppError::unauthorized("Identifiants invalides"));
-        }
-
-        let access_token = generate_access_token(
-            &user.id,
-            &user.email,
-            &self.config,
-        )?;
-
-        Ok(LoginResponse {
-            access_token,
-            token_type: "Bearer".to_string(),
-            expires_in: self.config.access_token_ttl.num_seconds(),
-            user: UserInfo {
-                id: user.id,
-                email: user.email.clone(),
-                first_name: user.first_name.clone(),
-                last_name: user.last_name.clone(),
-                full_name: user.full_name(),
-                status: user.status,
-            },
-        })
+    /// Recherche un utilisateur par son email.
+    pub async fn get_user_by_email(&self, email: &str) -> Result<Option<User>, AppError> {
+        self.user_repo.find_by_email(email).await
     }
 
     /// Rafraîchit un access token avec un refresh token.
@@ -160,7 +122,7 @@ pub struct RefreshClaims {
 }
 
 /// Génère un access token JWT signé (implémentation simplifiée).
-fn generate_access_token(user_id: &Uuid, email: &str, config: &AuthConfig) -> Result<String, AppError> {
+pub fn generate_access_token(user_id: &Uuid, email: &str, config: &AuthConfig) -> Result<String, AppError> {
     use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 
     let now = Utc::now();
@@ -194,7 +156,7 @@ fn generate_access_token(user_id: &Uuid, email: &str, config: &AuthConfig) -> Re
 }
 
 /// Génère un refresh token.
-fn generate_refresh_token(user_id: &Uuid, config: &AuthConfig) -> Result<String, AppError> {
+pub fn generate_refresh_token(user_id: &Uuid, config: &AuthConfig) -> Result<String, AppError> {
     use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
 
     let now = Utc::now();
@@ -274,6 +236,6 @@ fn validate_refresh_token(token: &str, _config: &AuthConfig) -> Result<RefreshCl
 }
 
 /// Vérifie un mot de passe en clair contre le hash (BCrypt).
-fn verify_password(password: &str, hash: &str) -> bool {
+pub fn verify_password(password: &str, hash: &str) -> bool {
     bcrypt::verify(password, hash).unwrap_or(false)
 }
