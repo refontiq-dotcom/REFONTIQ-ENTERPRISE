@@ -64,7 +64,9 @@ pub async fn optional_auth_middleware(
     mut request: Request,
     next: Next,
 ) -> Response {
-    if let Ok(Some(auth_user)) = extract_user_from_token(request.headers(), &state.auth_config).await {
+    if let Ok(Some(auth_user)) =
+        extract_user_from_token(request.headers(), &state.auth_config).await
+    {
         request.extensions_mut().insert(auth_user);
     }
     next.run(request).await
@@ -98,16 +100,23 @@ pub async fn require_permission_middleware(
         .ok_or_else(|| AppError::internal("Permission code not set in middleware"))?;
 
     // Récupérer l'utilisateur authentifié
-    let auth_user = request.extensions().get::<AuthUser>()
+    let auth_user = request
+        .extensions()
+        .get::<AuthUser>()
         .ok_or_else(|| AppError::unauthorized("Authentification requise"))?
         .clone();
 
     // Vérifier la permission
     let repo = UserRoleRepository::new(state.pool);
-    let has_perm = repo.user_has_permission(auth_user.user_id, &permission_code).await?;
+    let has_perm = repo
+        .user_has_permission(auth_user.user_id, &permission_code)
+        .await?;
 
     if !has_perm {
-        return Err(AppError::unauthorized(format!("Permission requise : {}", permission_code)));
+        return Err(AppError::unauthorized(format!(
+            "Permission requise : {}",
+            permission_code
+        )));
     }
 
     Ok(next.run(request).await)

@@ -102,7 +102,12 @@ impl CompanyRepository {
     }
 
     /// Met à jour une entreprise.
-    pub async fn update(&self, id: Uuid, name: &str, domain: Option<&str>) -> Result<Company, AppError> {
+    pub async fn update(
+        &self,
+        id: Uuid,
+        name: &str,
+        domain: Option<&str>,
+    ) -> Result<Company, AppError> {
         sqlx::query_as::<_, Company>(
             "UPDATE companies SET name = $1, domain = $2, updated_at = NOW() WHERE id = $3 AND deleted_at IS NULL RETURNING id, name, domain, created_at, updated_at"
         )
@@ -116,11 +121,13 @@ impl CompanyRepository {
 
     /// Supprime une entreprise (soft delete).
     pub async fn delete(&self, id: Uuid) -> Result<bool, AppError> {
-        let result = sqlx::query("UPDATE companies SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL")
-            .bind(id)
-            .execute(&self.pool)
-            .await
-            .map_err(AppError::from)?;
+        let result = sqlx::query(
+            "UPDATE companies SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL",
+        )
+        .bind(id)
+        .execute(&self.pool)
+        .await
+        .map_err(AppError::from)?;
         Ok(result.rows_affected() > 0)
     }
 }
@@ -147,7 +154,12 @@ impl DepartmentRepository {
     }
 
     /// Liste les départements d'une entreprise.
-    pub async fn list_by_company(&self, company_id: Uuid, limit: i64, offset: i64) -> Result<Vec<Department>, AppError> {
+    pub async fn list_by_company(
+        &self,
+        company_id: Uuid,
+        limit: i64,
+        offset: i64,
+    ) -> Result<Vec<Department>, AppError> {
         sqlx::query_as::<_, Department>(
             "SELECT id, company_id, name, description, created_at, updated_at FROM departments WHERE company_id = $1 AND deleted_at IS NULL ORDER BY name LIMIT $2 OFFSET $3"
         )
@@ -160,7 +172,12 @@ impl DepartmentRepository {
     }
 
     /// Crée un nouveau département.
-    pub async fn create(&self, company_id: Uuid, name: &str, description: Option<&str>) -> Result<Department, AppError> {
+    pub async fn create(
+        &self,
+        company_id: Uuid,
+        name: &str,
+        description: Option<&str>,
+    ) -> Result<Department, AppError> {
         sqlx::query_as::<_, Department>(
             "INSERT INTO departments (company_id, name, description) VALUES ($1, $2, $3) RETURNING id, company_id, name, description, created_at, updated_at"
         )
@@ -173,7 +190,12 @@ impl DepartmentRepository {
     }
 
     /// Met à jour un département.
-    pub async fn update(&self, id: Uuid, name: &str, description: Option<&str>) -> Result<Department, AppError> {
+    pub async fn update(
+        &self,
+        id: Uuid,
+        name: &str,
+        description: Option<&str>,
+    ) -> Result<Department, AppError> {
         sqlx::query_as::<_, Department>(
             "UPDATE departments SET name = $1, description = $2, updated_at = NOW() WHERE id = $3 AND deleted_at IS NULL RETURNING id, company_id, name, description, created_at, updated_at"
         )
@@ -187,11 +209,13 @@ impl DepartmentRepository {
 
     /// Supprime un département (soft delete).
     pub async fn delete(&self, id: Uuid) -> Result<bool, AppError> {
-        let result = sqlx::query("UPDATE departments SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL")
-            .bind(id)
-            .execute(&self.pool)
-            .await
-            .map_err(AppError::from)?;
+        let result = sqlx::query(
+            "UPDATE departments SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL",
+        )
+        .bind(id)
+        .execute(&self.pool)
+        .await
+        .map_err(AppError::from)?;
         Ok(result.rows_affected() > 0)
     }
 }
@@ -218,7 +242,12 @@ impl TeamRepository {
     }
 
     /// Liste les équipes d'un département.
-    pub async fn list_by_department(&self, department_id: Uuid, limit: i64, offset: i64) -> Result<Vec<Team>, AppError> {
+    pub async fn list_by_department(
+        &self,
+        department_id: Uuid,
+        limit: i64,
+        offset: i64,
+    ) -> Result<Vec<Team>, AppError> {
         sqlx::query_as::<_, Team>(
             "SELECT id, department_id, name, description, created_at, updated_at FROM teams WHERE department_id = $1 AND deleted_at IS NULL ORDER BY name LIMIT $2 OFFSET $3"
         )
@@ -231,7 +260,12 @@ impl TeamRepository {
     }
 
     /// Crée une nouvelle équipe.
-    pub async fn create(&self, department_id: Uuid, name: &str, description: Option<&str>) -> Result<Team, AppError> {
+    pub async fn create(
+        &self,
+        department_id: Uuid,
+        name: &str,
+        description: Option<&str>,
+    ) -> Result<Team, AppError> {
         sqlx::query_as::<_, Team>(
             "INSERT INTO teams (department_id, name, description) VALUES ($1, $2, $3) RETURNING id, department_id, name, description, created_at, updated_at"
         )
@@ -244,7 +278,12 @@ impl TeamRepository {
     }
 
     /// Met à jour une équipe.
-    pub async fn update(&self, id: Uuid, name: &str, description: Option<&str>) -> Result<Team, AppError> {
+    pub async fn update(
+        &self,
+        id: Uuid,
+        name: &str,
+        description: Option<&str>,
+    ) -> Result<Team, AppError> {
         sqlx::query_as::<_, Team>(
             "UPDATE teams SET name = $1, description = $2, updated_at = NOW() WHERE id = $3 AND deleted_at IS NULL RETURNING id, department_id, name, description, created_at, updated_at"
         )
@@ -258,11 +297,12 @@ impl TeamRepository {
 
     /// Supprime une équipe (soft delete).
     pub async fn delete(&self, id: Uuid) -> Result<bool, AppError> {
-        let result = sqlx::query("UPDATE teams SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL")
-            .bind(id)
-            .execute(&self.pool)
-            .await
-            .map_err(AppError::from)?;
+        let result =
+            sqlx::query("UPDATE teams SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL")
+                .bind(id)
+                .execute(&self.pool)
+                .await
+                .map_err(AppError::from)?;
         Ok(result.rows_affected() > 0)
     }
 }
@@ -300,7 +340,12 @@ impl EmployeeRepository {
     }
 
     /// Liste les employés d'une équipe.
-    pub async fn list_by_team(&self, team_id: Uuid, limit: i64, offset: i64) -> Result<Vec<Employee>, AppError> {
+    pub async fn list_by_team(
+        &self,
+        team_id: Uuid,
+        limit: i64,
+        offset: i64,
+    ) -> Result<Vec<Employee>, AppError> {
         sqlx::query_as::<_, Employee>(
             "SELECT id, user_id, team_id, position, hire_date, created_at, updated_at FROM employees WHERE team_id = $1 AND deleted_at IS NULL ORDER BY hire_date LIMIT $2 OFFSET $3"
         )
@@ -313,7 +358,13 @@ impl EmployeeRepository {
     }
 
     /// Crée un nouvel employé.
-    pub async fn create(&self, user_id: Uuid, team_id: Uuid, position: Option<&str>, hire_date: chrono::DateTime<chrono::Utc>) -> Result<Employee, AppError> {
+    pub async fn create(
+        &self,
+        user_id: Uuid,
+        team_id: Uuid,
+        position: Option<&str>,
+        hire_date: chrono::DateTime<chrono::Utc>,
+    ) -> Result<Employee, AppError> {
         sqlx::query_as::<_, Employee>(
             "INSERT INTO employees (user_id, team_id, position, hire_date) VALUES ($1, $2, $3, $4) RETURNING id, user_id, team_id, position, hire_date, created_at, updated_at"
         )
@@ -327,7 +378,12 @@ impl EmployeeRepository {
     }
 
     /// Met à jour un employé.
-    pub async fn update(&self, id: Uuid, position: Option<&str>, team_id: Option<Uuid>) -> Result<Employee, AppError> {
+    pub async fn update(
+        &self,
+        id: Uuid,
+        position: Option<&str>,
+        team_id: Option<Uuid>,
+    ) -> Result<Employee, AppError> {
         sqlx::query_as::<_, Employee>(
             "UPDATE employees SET position = COALESCE($1, position), team_id = COALESCE($2, team_id), updated_at = NOW() WHERE id = $3 AND deleted_at IS NULL RETURNING id, user_id, team_id, position, hire_date, created_at, updated_at"
         )
@@ -341,11 +397,13 @@ impl EmployeeRepository {
 
     /// Supprime un employé (soft delete).
     pub async fn delete(&self, id: Uuid) -> Result<bool, AppError> {
-        let result = sqlx::query("UPDATE employees SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL")
-            .bind(id)
-            .execute(&self.pool)
-            .await
-            .map_err(AppError::from)?;
+        let result = sqlx::query(
+            "UPDATE employees SET deleted_at = NOW() WHERE id = $1 AND deleted_at IS NULL",
+        )
+        .bind(id)
+        .execute(&self.pool)
+        .await
+        .map_err(AppError::from)?;
         Ok(result.rows_affected() > 0)
     }
 }

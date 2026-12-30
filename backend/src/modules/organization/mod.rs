@@ -3,8 +3,6 @@
 pub mod company;
 
 pub use company::{
-    Company, CompanyRepository,
-    Department, DepartmentRepository,
+    Company, CompanyRepository, Department, DepartmentRepository, Employee, EmployeeRepository,
     Team, TeamRepository,
-    Employee, EmployeeRepository,
 };

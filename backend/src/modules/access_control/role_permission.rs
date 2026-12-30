@@ -34,7 +34,7 @@ impl UserRoleRepository {
             JOIN user_roles ur ON r.id = ur.role_id
             WHERE ur.user_id = $1 AND ur.is_active = true
             ORDER BY r.name
-            "#
+            "#,
         )
         .bind(user_id)
         .fetch_all(&self.pool)
@@ -52,7 +52,7 @@ impl UserRoleRepository {
             JOIN user_roles ur ON rp.role_id = ur.role_id
             WHERE ur.user_id = $1 AND ur.is_active = true
             ORDER BY p.module, p.action
-            "#
+            "#,
         )
         .bind(user_id)
         .fetch_all(&self.pool)
@@ -61,7 +61,11 @@ impl UserRoleRepository {
     }
 
     /// Vérifie si un utilisateur a une permission spécifique.
-    pub async fn user_has_permission(&self, user_id: Uuid, permission_code: &str) -> Result<bool, AppError> {
+    pub async fn user_has_permission(
+        &self,
+        user_id: Uuid,
+        permission_code: &str,
+    ) -> Result<bool, AppError> {
         let count: i64 = sqlx::query_scalar(
             r#"
             SELECT COUNT(*)
@@ -69,7 +73,7 @@ impl UserRoleRepository {
             JOIN role_permissions rp ON p.id = rp.permission_id
             JOIN user_roles ur ON rp.role_id = ur.role_id
             WHERE ur.user_id = $1 AND ur.is_active = true AND p.code = $2
-            "#
+            "#,
         )
         .bind(user_id)
         .bind(permission_code)
@@ -96,7 +100,7 @@ impl UserRoleRepository {
     /// Retire un rôle d'un utilisateur.
     pub async fn remove_role(&self, user_id: Uuid, role_id: Uuid) -> Result<bool, AppError> {
         let result = sqlx::query(
-            "UPDATE user_roles SET is_active = false WHERE user_id = $1 AND role_id = $2"
+            "UPDATE user_roles SET is_active = false WHERE user_id = $1 AND role_id = $2",
         )
         .bind(user_id)
         .bind(role_id)
