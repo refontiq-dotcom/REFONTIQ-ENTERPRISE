@@ -129,7 +129,7 @@ jobs:
         working-directory: backend
         run: |
           cargo build --quiet
-          DATABASE_URL="postgres://refontiq@127.0.0.1:5432/refontiq_enterprise" \
+          DATABASE_URL="postgres://refontiq:refontiq_test_password@127.0.0.1:5432/refontiq_enterprise" \
           cargo run --quiet --bin refontiq-enterprise &
           sleep 5
           curl -f http://127.0.0.1:8080/api/v1/health || exit 1
