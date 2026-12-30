@@ -43,10 +43,10 @@ jobs:
           cargo fmt --all
           cargo check
           if [ "${GITHUB_EVENT_NAME}" = "pull_request" ] && [ "${GITHUB_REPOSITORY}" = "${{ github.event.pull_request.head.repo.full_name }}" ]; then
-            if ! git diff --quiet -- backend; then
+            if ! git diff --quiet; then
               git config user.name "github-actions[bot]"
               git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-              git add backend
+              git add -A .
               git commit -m "style: format Rust backend and update Cargo.lock"
               git push origin "HEAD:${{ github.head_ref }}"
             fi
