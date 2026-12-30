@@ -27,7 +27,7 @@ impl RoleRepository {
     /// Trouve un rôle par son ID.
     pub async fn find_by_id(&self, id: Uuid) -> Result<Option<Role>, AppError> {
         sqlx::query_as::<_, Role>(
-            "SELECT id, name, description, created_at FROM roles WHERE id = $1"
+            "SELECT id, name, description, created_at FROM roles WHERE id = $1",
         )
         .bind(id)
         .fetch_optional(&self.pool)
@@ -38,7 +38,7 @@ impl RoleRepository {
     /// Trouve un rôle par son nom.
     pub async fn find_by_name(&self, name: &str) -> Result<Option<Role>, AppError> {
         sqlx::query_as::<_, Role>(
-            "SELECT id, name, description, created_at FROM roles WHERE name = $1"
+            "SELECT id, name, description, created_at FROM roles WHERE name = $1",
         )
         .bind(name)
         .fetch_optional(&self.pool)
@@ -49,7 +49,7 @@ impl RoleRepository {
     /// Liste tous les rôles.
     pub async fn list(&self, limit: i64, offset: i64) -> Result<Vec<Role>, AppError> {
         sqlx::query_as::<_, Role>(
-            "SELECT id, name, description, created_at FROM roles ORDER BY name LIMIT $1 OFFSET $2"
+            "SELECT id, name, description, created_at FROM roles ORDER BY name LIMIT $1 OFFSET $2",
         )
         .bind(limit)
         .bind(offset)
@@ -102,7 +102,7 @@ impl RoleRepository {
             JOIN role_permissions rp ON p.id = rp.permission_id
             WHERE rp.role_id = $1
             ORDER BY p.module, p.action
-            "#
+            "#,
         )
         .bind(role_id)
         .fetch_all(&self.pool)
@@ -111,7 +111,11 @@ impl RoleRepository {
     }
 
     /// Assigne une permission à un rôle.
-    pub async fn assign_permission(&self, role_id: Uuid, permission_id: Uuid) -> Result<bool, AppError> {
+    pub async fn assign_permission(
+        &self,
+        role_id: Uuid,
+        permission_id: Uuid,
+    ) -> Result<bool, AppError> {
         let result = sqlx::query(
             "INSERT INTO role_permissions (role_id, permission_id) VALUES ($1, $2) ON CONFLICT DO NOTHING"
         )
@@ -124,20 +128,27 @@ impl RoleRepository {
     }
 
     /// Retire une permission d'un rôle.
-    pub async fn remove_permission(&self, role_id: Uuid, permission_id: Uuid) -> Result<bool, AppError> {
-        let result = sqlx::query(
-            "DELETE FROM role_permissions WHERE role_id = $1 AND permission_id = $2"
-        )
-        .bind(role_id)
-        .bind(permission_id)
-        .execute(&self.pool)
-        .await
-        .map_err(AppError::from)?;
+    pub async fn remove_permission(
+        &self,
+        role_id: Uuid,
+        permission_id: Uuid,
+    ) -> Result<bool, AppError> {
+        let result =
+            sqlx::query("DELETE FROM role_permissions WHERE role_id = $1 AND permission_id = $2")
+                .bind(role_id)
+                .bind(permission_id)
+                .execute(&self.pool)
+                .await
+                .map_err(AppError::from)?;
         Ok(result.rows_affected() > 0)
     }
 
     /// Remplace toutes les permissions d'un rôle.
-    pub async fn set_permissions(&self, role_id: Uuid, permission_ids: &[Uuid]) -> Result<(), AppError> {
+    pub async fn set_permissions(
+        &self,
+        role_id: Uuid,
+        permission_ids: &[Uuid],
+    ) -> Result<(), AppError> {
         let mut tx = self.pool.begin().await.map_err(AppError::from)?;
 
         // Supprimer toutes les permissions existantes
@@ -149,14 +160,12 @@ impl RoleRepository {
 
         // Insérer les nouvelles permissions
         for perm_id in permission_ids {
-            sqlx::query(
-                "INSERT INTO role_permissions (role_id, permission_id) VALUES ($1, $2)"
-            )
-            .bind(role_id)
-            .bind(*perm_id)
-            .execute(&mut *tx)
-            .await
-            .map_err(AppError::from)?;
+            sqlx::query("INSERT INTO role_permissions (role_id, permission_id) VALUES ($1, $2)")
+                .bind(role_id)
+                .bind(*perm_id)
+                .execute(&mut *tx)
+                .await
+                .map_err(AppError::from)?;
         }
 
         tx.commit().await.map_err(AppError::from)?;

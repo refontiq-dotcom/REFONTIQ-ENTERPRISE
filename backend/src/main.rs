@@ -5,7 +5,10 @@
 
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
-use axum::{routing::{get, post, put, delete}, Router, Json};
+use axum::{
+    routing::{delete, get, post, put},
+    Json, Router,
+};
 use serde::Deserialize;
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
@@ -35,8 +38,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     tracing_subscriber::fmt()
         .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "info".into()),
+            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
         )
         .init();
 
@@ -76,27 +78,84 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Routes protégées par authentification
     let protected_routes = Router::new()
         // Access Control routes
-        .route("/api/v1/permissions", get(list_permissions).post(create_permission))
-        .route("/api/v1/permissions/{id}", get(get_permission).put(update_permission).delete(delete_permission))
+        .route(
+            "/api/v1/permissions",
+            get(list_permissions).post(create_permission),
+        )
+        .route(
+            "/api/v1/permissions/{id}",
+            get(get_permission)
+                .put(update_permission)
+                .delete(delete_permission),
+        )
         .route("/api/v1/roles", get(list_roles).post(create_role))
-        .route("/api/v1/roles/{id}", get(get_role).put(update_role).delete(delete_role))
-        .route("/api/v1/roles/{id}/permissions", get(get_role_permissions).put(set_role_permissions))
-        .route("/api/v1/users/{user_id}/roles", get(get_user_roles).put(set_user_roles))
-        .route("/api/v1/users/{user_id}/permissions", get(get_user_permissions))
-        .route("/api/v1/users/{user_id}/permissions/check/{permission_code}", get(check_user_permission))
+        .route(
+            "/api/v1/roles/{id}",
+            get(get_role).put(update_role).delete(delete_role),
+        )
+        .route(
+            "/api/v1/roles/{id}/permissions",
+            get(get_role_permissions).put(set_role_permissions),
+        )
+        .route(
+            "/api/v1/users/{user_id}/roles",
+            get(get_user_roles).put(set_user_roles),
+        )
+        .route(
+            "/api/v1/users/{user_id}/permissions",
+            get(get_user_permissions),
+        )
+        .route(
+            "/api/v1/users/{user_id}/permissions/check/{permission_code}",
+            get(check_user_permission),
+        )
         // Organization routes
-        .route("/api/v1/companies", get(list_companies).post(create_company))
-        .route("/api/v1/companies/{id}", get(get_company).put(update_company).delete(delete_company))
-        .route("/api/v1/companies/{company_id}/departments", get(list_departments).post(create_department))
-        .route("/api/v1/departments/{id}", get(get_department).put(update_department).delete(delete_department))
-        .route("/api/v1/departments/{department_id}/teams", get(list_teams).post(create_team))
-        .route("/api/v1/teams/{id}", get(get_team).put(update_team).delete(delete_team))
-        .route("/api/v1/teams/{team_id}/employees", get(list_employees).post(create_employee))
-        .route("/api/v1/employees/{id}", get(get_employee).put(update_employee).delete(delete_employee))
-        .route("/api/v1/users/{user_id}/employee", get(get_employee_by_user))
+        .route(
+            "/api/v1/companies",
+            get(list_companies).post(create_company),
+        )
+        .route(
+            "/api/v1/companies/{id}",
+            get(get_company).put(update_company).delete(delete_company),
+        )
+        .route(
+            "/api/v1/companies/{company_id}/departments",
+            get(list_departments).post(create_department),
+        )
+        .route(
+            "/api/v1/departments/{id}",
+            get(get_department)
+                .put(update_department)
+                .delete(delete_department),
+        )
+        .route(
+            "/api/v1/departments/{department_id}/teams",
+            get(list_teams).post(create_team),
+        )
+        .route(
+            "/api/v1/teams/{id}",
+            get(get_team).put(update_team).delete(delete_team),
+        )
+        .route(
+            "/api/v1/teams/{team_id}/employees",
+            get(list_employees).post(create_employee),
+        )
+        .route(
+            "/api/v1/employees/{id}",
+            get(get_employee)
+                .put(update_employee)
+                .delete(delete_employee),
+        )
+        .route(
+            "/api/v1/users/{user_id}/employee",
+            get(get_employee_by_user),
+        )
         // Users CRUD (gestion des utilisateurs)
         .route("/api/v1/users", get(list_users).post(create_user))
-        .route("/api/v1/users/{id}", get(get_user).put(update_user).delete(delete_user))
+        .route(
+            "/api/v1/users/{id}",
+            get(get_user).put(update_user).delete(delete_user),
+        )
         // Admin routes (check permission in handler)
         .route("/api/v1/admin/stats", get(admin_stats))
         .with_state(state.clone())
@@ -105,12 +164,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             middleware::required_auth_middleware,
         ));
 
-    let app = Router::new()
-        .merge(public_routes)
-        .merge(protected_routes);
+    let app = Router::new().merge(public_routes).merge(protected_routes);
 
-    let bind_addr = std::env::var("BIND_ADDR")
-        .unwrap_or_else(|_| "127.0.0.1:8080".into());
+    let bind_addr = std::env::var("BIND_ADDR").unwrap_or_else(|_| "127.0.0.1:8080".into());
     info!(%bind_addr, "démarrage de l'API");
     let listener = tokio::net::TcpListener::bind(&bind_addr).await?;
     axum::serve(listener, app).await?;
@@ -133,7 +189,9 @@ fn redact_database_url(url: &str) -> String {
     url.to_string()
 }
 
-async fn health(State(state): State<AppState>) -> (axum::http::StatusCode, Json<serde_json::Value>) {
+async fn health(
+    State(state): State<AppState>,
+) -> (axum::http::StatusCode, Json<serde_json::Value>) {
     let db_ok = state.pool.acquire().await.is_ok();
     let (status, code) = if db_ok {
         ("ok", axum::http::StatusCode::OK)
@@ -174,14 +232,15 @@ async fn login_handler(
     }
 
     if !modules::identity::auth::verify_password(&req.password, &user.password_hash) {
-        return Err(crate::errors::AppError::unauthorized("Identifiants invalides"));
+        return Err(crate::errors::AppError::unauthorized(
+            "Identifiants invalides",
+        ));
     }
 
     let config = modules::identity::auth::AuthConfig::default();
     let access_token =
         modules::identity::auth::generate_access_token(&user.id, &user.email, &config)?;
-    let refresh_token =
-        modules::identity::auth::generate_refresh_token(&user.id, &config)?;
+    let refresh_token = modules::identity::auth::generate_refresh_token(&user.id, &config)?;
 
     let resp = modules::identity::dto::LoginResponse {
         access_token,
@@ -198,10 +257,9 @@ async fn login_handler(
         },
     };
 
-    Ok(Json(
-        serde_json::to_value(resp)
-            .map_err(|e| crate::errors::AppError::internal(e.to_string()))?,
-    ))
+    Ok(Json(serde_json::to_value(resp).map_err(|e| {
+        crate::errors::AppError::internal(e.to_string())
+    })?))
 }
 
 async fn refresh_handler(
@@ -210,7 +268,9 @@ async fn refresh_handler(
 ) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
     let auth = modules::identity::auth::AuthService::new(state.pool().clone());
     let resp = auth.refresh(&req).await?;
-    Ok(Json(serde_json::to_value(resp).map_err(|e| crate::errors::AppError::internal(e.to_string()))?))
+    Ok(Json(serde_json::to_value(resp).map_err(|e| {
+        crate::errors::AppError::internal(e.to_string())
+    })?))
 }
 
 async fn logout_handler(
@@ -243,8 +303,15 @@ async fn list_permissions(
     Query(params): Query<std::collections::HashMap<String, String>>,
 ) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
     let repo = modules::access_control::PermissionRepository::new(state.pool().clone());
-    let limit = params.get("limit").and_then(|v| v.parse().ok()).unwrap_or(50).min(100);
-    let offset = params.get("offset").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let limit = params
+        .get("limit")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(50)
+        .min(100);
+    let offset = params
+        .get("offset")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
 
     if let Some(module) = params.get("module") {
         let perms = repo.list_by_module(module).await?;
@@ -260,7 +327,10 @@ async fn get_permission(
     Path(id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
     let repo = modules::access_control::PermissionRepository::new(state.pool().clone());
-    let perm = repo.find_by_id(id).await?.ok_or_else(|| crate::errors::AppError::not_found("Permission"))?;
+    let perm = repo
+        .find_by_id(id)
+        .await?
+        .ok_or_else(|| crate::errors::AppError::not_found("Permission"))?;
     Ok(Json(serde_json::to_value(perm).unwrap()))
 }
 
@@ -269,7 +339,9 @@ async fn create_permission(
     Json(req): Json<CreatePermissionRequest>,
 ) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
     let repo = modules::access_control::PermissionRepository::new(state.pool().clone());
-    let perm = repo.create(&req.code, &req.description, &req.module, &req.action).await?;
+    let perm = repo
+        .create(&req.code, &req.description, &req.module, &req.action)
+        .await?;
     Ok(Json(serde_json::to_value(perm).unwrap()))
 }
 
@@ -318,8 +390,15 @@ async fn list_roles(
     Query(params): Query<std::collections::HashMap<String, String>>,
 ) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
     let repo = modules::access_control::RoleRepository::new(state.pool().clone());
-    let limit = params.get("limit").and_then(|v| v.parse().ok()).unwrap_or(50).min(100);
-    let offset = params.get("offset").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let limit = params
+        .get("limit")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(50)
+        .min(100);
+    let offset = params
+        .get("offset")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
     let roles = repo.list(limit, offset).await?;
     Ok(Json(serde_json::to_value(roles).unwrap()))
 }
@@ -329,7 +408,10 @@ async fn get_role(
     Path(id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
     let repo = modules::access_control::RoleRepository::new(state.pool().clone());
-    let role = repo.find_by_id(id).await?.ok_or_else(|| crate::errors::AppError::not_found("Role"))?;
+    let role = repo
+        .find_by_id(id)
+        .await?
+        .ok_or_else(|| crate::errors::AppError::not_found("Role"))?;
     Ok(Json(serde_json::to_value(role).unwrap()))
 }
 
@@ -437,10 +519,20 @@ async fn list_users(
     Query(params): Query<std::collections::HashMap<String, String>>,
 ) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
     let repo = modules::identity::user::UserRepository::new(state.pool().clone());
-    let limit = params.get("limit").and_then(|v| v.parse().ok()).unwrap_or(50).min(100);
-    let offset = params.get("offset").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let limit = params
+        .get("limit")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(50)
+        .min(100);
+    let offset = params
+        .get("offset")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
     let users = repo.list(limit, offset).await?;
-    let responses: Vec<serde_json::Value> = users.iter().map(|u| serde_json::to_value(u.to_response()).unwrap()).collect();
+    let responses: Vec<serde_json::Value> = users
+        .iter()
+        .map(|u| serde_json::to_value(u.to_response()).unwrap())
+        .collect();
     Ok(Json(serde_json::to_value(responses).unwrap()))
 }
 
@@ -449,7 +541,10 @@ async fn get_user(
     Path(id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
     let repo = modules::identity::user::UserRepository::new(state.pool().clone());
-    let user = repo.find_by_id(id).await?.ok_or_else(|| crate::errors::AppError::not_found("User"))?;
+    let user = repo
+        .find_by_id(id)
+        .await?
+        .ok_or_else(|| crate::errors::AppError::not_found("User"))?;
     Ok(Json(serde_json::to_value(user.to_response()).unwrap()))
 }
 
@@ -457,8 +552,9 @@ async fn create_user(
     State(state): State<AppState>,
     Json(req): Json<modules::identity::dto::CreateUserRequest>,
 ) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
-    let password_hash = bcrypt::hash(&req.password, bcrypt::DEFAULT_COST)
-        .map_err(|e| crate::errors::AppError::internal(format!("erreur de hachage du mot de passe : {e}")))?;
+    let password_hash = bcrypt::hash(&req.password, bcrypt::DEFAULT_COST).map_err(|e| {
+        crate::errors::AppError::internal(format!("erreur de hachage du mot de passe : {e}"))
+    })?;
     let repo = modules::identity::user::UserRepository::new(state.pool().clone());
     let user = repo.create(&req, &password_hash).await?;
     Ok(Json(serde_json::to_value(user.to_response()).unwrap()))
@@ -504,8 +600,15 @@ async fn list_companies(
     Query(params): Query<std::collections::HashMap<String, String>>,
 ) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
     let repo = modules::organization::CompanyRepository::new(state.pool().clone());
-    let limit = params.get("limit").and_then(|v| v.parse().ok()).unwrap_or(50).min(100);
-    let offset = params.get("offset").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let limit = params
+        .get("limit")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(50)
+        .min(100);
+    let offset = params
+        .get("offset")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
     let companies = repo.list(limit, offset).await?;
     Ok(Json(serde_json::to_value(companies).unwrap()))
 }
@@ -515,7 +618,10 @@ async fn get_company(
     Path(id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
     let repo = modules::organization::CompanyRepository::new(state.pool().clone());
-    let company = repo.find_by_id(id).await?.ok_or_else(|| crate::errors::AppError::not_found("Company"))?;
+    let company = repo
+        .find_by_id(id)
+        .await?
+        .ok_or_else(|| crate::errors::AppError::not_found("Company"))?;
     Ok(Json(serde_json::to_value(company).unwrap()))
 }
 
@@ -569,8 +675,15 @@ async fn list_departments(
     Query(params): Query<std::collections::HashMap<String, String>>,
 ) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
     let repo = modules::organization::DepartmentRepository::new(state.pool().clone());
-    let limit = params.get("limit").and_then(|v| v.parse().ok()).unwrap_or(50).min(100);
-    let offset = params.get("offset").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let limit = params
+        .get("limit")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(50)
+        .min(100);
+    let offset = params
+        .get("offset")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
     let depts = repo.list_by_company(company_id, limit, offset).await?;
     Ok(Json(serde_json::to_value(depts).unwrap()))
 }
@@ -580,7 +693,10 @@ async fn get_department(
     Path(id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
     let repo = modules::organization::DepartmentRepository::new(state.pool().clone());
-    let dept = repo.find_by_id(id).await?.ok_or_else(|| crate::errors::AppError::not_found("Department"))?;
+    let dept = repo
+        .find_by_id(id)
+        .await?
+        .ok_or_else(|| crate::errors::AppError::not_found("Department"))?;
     Ok(Json(serde_json::to_value(dept).unwrap()))
 }
 
@@ -590,7 +706,9 @@ async fn create_department(
     Json(req): Json<CreateDepartmentRequest>,
 ) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
     let repo = modules::organization::DepartmentRepository::new(state.pool().clone());
-    let dept = repo.create(company_id, &req.name, req.description.as_deref()).await?;
+    let dept = repo
+        .create(company_id, &req.name, req.description.as_deref())
+        .await?;
     Ok(Json(serde_json::to_value(dept).unwrap()))
 }
 
@@ -600,7 +718,9 @@ async fn update_department(
     Json(req): Json<UpdateDepartmentRequest>,
 ) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
     let repo = modules::organization::DepartmentRepository::new(state.pool().clone());
-    let dept = repo.update(id, &req.name, req.description.as_deref()).await?;
+    let dept = repo
+        .update(id, &req.name, req.description.as_deref())
+        .await?;
     Ok(Json(serde_json::to_value(dept).unwrap()))
 }
 
@@ -635,9 +755,18 @@ async fn list_teams(
     Query(params): Query<std::collections::HashMap<String, String>>,
 ) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
     let repo = modules::organization::TeamRepository::new(state.pool().clone());
-    let limit = params.get("limit").and_then(|v| v.parse().ok()).unwrap_or(50).min(100);
-    let offset = params.get("offset").and_then(|v| v.parse().ok()).unwrap_or(0);
-    let teams = repo.list_by_department(department_id, limit, offset).await?;
+    let limit = params
+        .get("limit")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(50)
+        .min(100);
+    let offset = params
+        .get("offset")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
+    let teams = repo
+        .list_by_department(department_id, limit, offset)
+        .await?;
     Ok(Json(serde_json::to_value(teams).unwrap()))
 }
 
@@ -646,7 +775,10 @@ async fn get_team(
     Path(id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
     let repo = modules::organization::TeamRepository::new(state.pool().clone());
-    let team = repo.find_by_id(id).await?.ok_or_else(|| crate::errors::AppError::not_found("Team"))?;
+    let team = repo
+        .find_by_id(id)
+        .await?
+        .ok_or_else(|| crate::errors::AppError::not_found("Team"))?;
     Ok(Json(serde_json::to_value(team).unwrap()))
 }
 
@@ -656,7 +788,9 @@ async fn create_team(
     Json(req): Json<CreateTeamRequest>,
 ) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
     let repo = modules::organization::TeamRepository::new(state.pool().clone());
-    let team = repo.create(department_id, &req.name, req.description.as_deref()).await?;
+    let team = repo
+        .create(department_id, &req.name, req.description.as_deref())
+        .await?;
     Ok(Json(serde_json::to_value(team).unwrap()))
 }
 
@@ -666,7 +800,9 @@ async fn update_team(
     Json(req): Json<UpdateTeamRequest>,
 ) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
     let repo = modules::organization::TeamRepository::new(state.pool().clone());
-    let team = repo.update(id, &req.name, req.description.as_deref()).await?;
+    let team = repo
+        .update(id, &req.name, req.description.as_deref())
+        .await?;
     Ok(Json(serde_json::to_value(team).unwrap()))
 }
 
@@ -703,8 +839,15 @@ async fn list_employees(
     Query(params): Query<std::collections::HashMap<String, String>>,
 ) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
     let repo = modules::organization::EmployeeRepository::new(state.pool().clone());
-    let limit = params.get("limit").and_then(|v| v.parse().ok()).unwrap_or(50).min(100);
-    let offset = params.get("offset").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let limit = params
+        .get("limit")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(50)
+        .min(100);
+    let offset = params
+        .get("offset")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
     let employees = repo.list_by_team(team_id, limit, offset).await?;
     Ok(Json(serde_json::to_value(employees).unwrap()))
 }
@@ -714,7 +857,10 @@ async fn get_employee(
     Path(id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
     let repo = modules::organization::EmployeeRepository::new(state.pool().clone());
-    let emp = repo.find_by_id(id).await?.ok_or_else(|| crate::errors::AppError::not_found("Employee"))?;
+    let emp = repo
+        .find_by_id(id)
+        .await?
+        .ok_or_else(|| crate::errors::AppError::not_found("Employee"))?;
     Ok(Json(serde_json::to_value(emp).unwrap()))
 }
 
@@ -723,7 +869,10 @@ async fn get_employee_by_user(
     Path(user_id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
     let repo = modules::organization::EmployeeRepository::new(state.pool().clone());
-    let emp = repo.find_by_user_id(user_id).await?.ok_or_else(|| crate::errors::AppError::not_found("Employee"))?;
+    let emp = repo
+        .find_by_user_id(user_id)
+        .await?
+        .ok_or_else(|| crate::errors::AppError::not_found("Employee"))?;
     Ok(Json(serde_json::to_value(emp).unwrap()))
 }
 
@@ -733,7 +882,9 @@ async fn create_employee(
     Json(req): Json<CreateEmployeeRequest>,
 ) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
     let repo = modules::organization::EmployeeRepository::new(state.pool().clone());
-    let emp = repo.create(req.user_id, team_id, req.position.as_deref(), req.hire_date).await?;
+    let emp = repo
+        .create(req.user_id, team_id, req.position.as_deref(), req.hire_date)
+        .await?;
     Ok(Json(serde_json::to_value(emp).unwrap()))
 }
 
@@ -743,7 +894,9 @@ async fn update_employee(
     Json(req): Json<UpdateEmployeeRequest>,
 ) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
     let repo = modules::organization::EmployeeRepository::new(state.pool().clone());
-    let emp = repo.update(id, req.position.as_deref(), req.team_id).await?;
+    let emp = repo
+        .update(id, req.position.as_deref(), req.team_id)
+        .await?;
     Ok(Json(serde_json::to_value(emp).unwrap()))
 }
 
@@ -765,41 +918,52 @@ async fn admin_stats(
     request: axum::extract::Request,
 ) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
     // Vérifier la permission user:write
-    let auth_user = request.extensions().get::<middleware::AuthUser>()
+    let auth_user = request
+        .extensions()
+        .get::<middleware::AuthUser>()
         .ok_or_else(|| crate::errors::AppError::unauthorized("Authentification requise"))?;
 
     let repo = modules::access_control::UserRoleRepository::new(state.pool().clone());
-    let has_perm = repo.user_has_permission(auth_user.user_id, "user:write").await?;
+    let has_perm = repo
+        .user_has_permission(auth_user.user_id, "user:write")
+        .await?;
 
     if !has_perm {
-        return Err(crate::errors::AppError::unauthorized("Permission requise : user:write"));
+        return Err(crate::errors::AppError::unauthorized(
+            "Permission requise : user:write",
+        ));
     }
 
     // Statistiques globales pour l'admin
-    let users_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE deleted_at IS NULL")
-        .fetch_one(state.pool())
-        .await
-        .map_err(crate::errors::AppError::from)?;
+    let users_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE deleted_at IS NULL")
+            .fetch_one(state.pool())
+            .await
+            .map_err(crate::errors::AppError::from)?;
 
-    let companies_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM companies WHERE deleted_at IS NULL")
-        .fetch_one(state.pool())
-        .await
-        .map_err(crate::errors::AppError::from)?;
+    let companies_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM companies WHERE deleted_at IS NULL")
+            .fetch_one(state.pool())
+            .await
+            .map_err(crate::errors::AppError::from)?;
 
-    let departments_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM departments WHERE deleted_at IS NULL")
-        .fetch_one(state.pool())
-        .await
-        .map_err(crate::errors::AppError::from)?;
+    let departments_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM departments WHERE deleted_at IS NULL")
+            .fetch_one(state.pool())
+            .await
+            .map_err(crate::errors::AppError::from)?;
 
-    let teams_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM teams WHERE deleted_at IS NULL")
-        .fetch_one(state.pool())
-        .await
-        .map_err(crate::errors::AppError::from)?;
+    let teams_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM teams WHERE deleted_at IS NULL")
+            .fetch_one(state.pool())
+            .await
+            .map_err(crate::errors::AppError::from)?;
 
-    let employees_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM employees WHERE deleted_at IS NULL")
-        .fetch_one(state.pool())
-        .await
-        .map_err(crate::errors::AppError::from)?;
+    let employees_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM employees WHERE deleted_at IS NULL")
+            .fetch_one(state.pool())
+            .await
+            .map_err(crate::errors::AppError::from)?;
 
     let roles_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM roles")
         .fetch_one(state.pool())

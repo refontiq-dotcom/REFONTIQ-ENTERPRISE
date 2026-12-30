@@ -32,7 +32,10 @@ pub struct AuthService {
 }
 impl AuthService {
     pub fn new(pool: PgPool) -> Self {
-        Self { user_repo: UserRepository::new(pool), config: AuthConfig::default() }
+        Self {
+            user_repo: UserRepository::new(pool),
+            config: AuthConfig::default(),
+        }
     }
 
     pub async fn get_user_by_email(&self, email: &str) -> Result<Option<User>, AppError> {
@@ -41,7 +44,10 @@ impl AuthService {
 
     pub async fn refresh(&self, req: &RefreshRequest) -> Result<RefreshResponse, AppError> {
         let claims: RefreshClaims = validate_token(&req.refresh_token, &self.config)?;
-        let user = self.user_repo.find_by_id(claims.sub).await?
+        let user = self
+            .user_repo
+            .find_by_id(claims.sub)
+            .await?
             .ok_or_else(|| AppError::unauthorized("Utilisateur invalide"))?;
         if user.status != crate::modules::identity::dto::UserStatus::Active {
             return Err(AppError::unauthorized("Compte inactif"));
@@ -55,7 +61,9 @@ impl AuthService {
 
     // La révocation serveur nécessite un stockage persistant des sessions/tokens.
     // Cette méthode ne prétend donc pas révoquer un refresh token stateless.
-    pub async fn logout(&self, _user_id: Uuid) -> Result<(), AppError> { Ok(()) }
+    pub async fn logout(&self, _user_id: Uuid) -> Result<(), AppError> {
+        Ok(())
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -81,7 +89,9 @@ fn signing_key() -> Result<EncodingKey, AppError> {
     let secret = std::env::var("REFONTIQ_JWT_SECRET")
         .map_err(|_| AppError::internal("REFONTIQ_JWT_SECRET doit être configuré"))?;
     if secret.as_bytes().len() < 32 {
-        return Err(AppError::internal("REFONTIQ_JWT_SECRET doit contenir au moins 32 octets"));
+        return Err(AppError::internal(
+            "REFONTIQ_JWT_SECRET doit contenir au moins 32 octets",
+        ));
     }
     Ok(EncodingKey::from_secret(secret.as_bytes()))
 }
@@ -89,7 +99,9 @@ fn decoding_key() -> Result<DecodingKey, AppError> {
     let secret = std::env::var("REFONTIQ_JWT_SECRET")
         .map_err(|_| AppError::internal("REFONTIQ_JWT_SECRET doit être configuré"))?;
     if secret.as_bytes().len() < 32 {
-        return Err(AppError::internal("REFONTIQ_JWT_SECRET doit contenir au moins 32 octets"));
+        return Err(AppError::internal(
+            "REFONTIQ_JWT_SECRET doit contenir au moins 32 octets",
+        ));
     }
     Ok(DecodingKey::from_secret(secret.as_bytes()))
 }
@@ -107,12 +119,19 @@ fn validate_token<T: DeserializeOwned>(token: &str, config: &AuthConfig) -> Resu
         .map_err(|_| AppError::unauthorized("Token invalide ou expiré"))
 }
 
-pub fn generate_access_token(user_id: &Uuid, email: &str, config: &AuthConfig) -> Result<String, AppError> {
+pub fn generate_access_token(
+    user_id: &Uuid,
+    email: &str,
+    config: &AuthConfig,
+) -> Result<String, AppError> {
     let now = Utc::now();
     let claims = AccessClaims {
-        sub: *user_id, email: email.to_string(), iat: now.timestamp(),
+        sub: *user_id,
+        email: email.to_string(),
+        iat: now.timestamp(),
         exp: (now + config.access_token_ttl).timestamp(),
-        iss: config.issuer.clone(), aud: config.audience.clone(),
+        iss: config.issuer.clone(),
+        aud: config.audience.clone(),
     };
     encode(&Header::new(Algorithm::HS256), &claims, &signing_key()?)
         .map_err(|e| AppError::internal(format!("Génération du jeton impossible: {e}")))
@@ -120,9 +139,12 @@ pub fn generate_access_token(user_id: &Uuid, email: &str, config: &AuthConfig) -
 pub fn generate_refresh_token(user_id: &Uuid, config: &AuthConfig) -> Result<String, AppError> {
     let now = Utc::now();
     let claims = RefreshClaims {
-        sub: *user_id, iat: now.timestamp(),
+        sub: *user_id,
+        iat: now.timestamp(),
         exp: (now + config.refresh_token_ttl).timestamp(),
-        iss: config.issuer.clone(), aud: config.audience.clone(), jti: Uuid::new_v4(),
+        iss: config.issuer.clone(),
+        aud: config.audience.clone(),
+        jti: Uuid::new_v4(),
     };
     encode(&Header::new(Algorithm::HS256), &claims, &signing_key()?)
         .map_err(|e| AppError::internal(format!("Génération du jeton impossible: {e}")))

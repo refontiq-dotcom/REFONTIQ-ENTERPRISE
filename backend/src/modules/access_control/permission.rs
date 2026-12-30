@@ -82,7 +82,13 @@ impl PermissionRepository {
     }
 
     /// Crée une nouvelle permission.
-    pub async fn create(&self, code: &str, description: &str, module: &str, action: &str) -> Result<Permission, AppError> {
+    pub async fn create(
+        &self,
+        code: &str,
+        description: &str,
+        module: &str,
+        action: &str,
+    ) -> Result<Permission, AppError> {
         sqlx::query_as::<_, Permission>(
             "INSERT INTO permissions (code, description, module, action) VALUES ($1, $2, $3, $4) RETURNING id, code, description, module, action, created_at"
         )
