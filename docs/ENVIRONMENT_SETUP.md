@@ -6,7 +6,7 @@
 |--------------|-----------|--------------------|------------|
 | Rust (rustc/cargo) | 1.101.0 stable | Absent | **Installé** (rustup, profil minimal, 2026-12-29) |
 | PostgreSQL (serveur) | 17.12   | En service (5432) | Serveur existant conservé — non modifié |
-| PostgreSQL (instance de test) | 17.12 | Crée (port 5433) | `infrastructure/pg-test` |
+| PostgreSQL (instance de test) | 17.12 | Créée, arrêtée (port 5434) | `infrastructure/pg-test` |
 | Node.js | 26.13.1   | Présent | Non modifié |
 | npm | 11.20.0   | Présent | Non modifié |
 | Git | 2.56.1    | Présent | Non modifié |
@@ -14,23 +14,21 @@
 
 ## 2. Instance PostgreSQL de test
 
-Instance locale dédiée au projet, indépendante du service 5432 :
+Instance locale dédiée au projet, indépendante des services système sur les
+ports 5432 et 5433 :
 
 ```powershell
-# Démarrage
-& 'C:\Program Files\PostgreSQL\17\bin\pg_ctl.exe' -D "G:\Projets\REFONTIQ-ENTERPRISE\infrastructure\pg-test\data" -o "-p 5433 -c listen_addresses=127.0.0.1" -w start
-
-# Vérification
-& 'C:\Program Files\PostgreSQL\17\bin\psql.exe' -h 127.0.0.1 -p 5433 -U refontiq -d refontiq_enterprise_test -c 'select 1;'
-
-# Arrêt
-& 'C:\Program Files\PostgreSQL\17\bin\pg_ctl.exe' -D "G:\Projets\REFONTIQ-ENTERPRISE\infrastructure\pg-test\data" stop
+# Préparation de la base, migrations et tests (PowerShell sans élévation)
+Set-Location G:\Projets\REFONTIQ-ENTERPRISE\backend
+.\setup-postgres.ps1
 ```
 
-- Utilisateur super-utilisateur local : `refontiq` (authentification `trust`, boucle locale uniquement).
+- Authentification `trust` limitée à la grappe dédiée et à la boucle locale.
+- Le rôle `refontiq` est super-utilisateur uniquement dans cette grappe
+  locale de test, dont l'accès est limité à la boucle locale.
 - Bases : `refontiq_enterprise` (dev) et `refontiq_enterprise_test` (tests).
 - Le rôle `refontiq` n'existe que dans cette instance locale de test ; il ne concerne
-  aucun service en production ni le serveur 5432.
+  aucun service en production ni les services système.
 
 ## 3. Rust (rustup)
 
@@ -70,7 +68,7 @@ Instance locale dédiée au projet, indépendante du service 5432 :
 cd backend
 cargo build          # compilation
 cargo test           # tests unitaires
-cargo run            # démarre le serveur (port 8080 par défaut, base de test 5433)
+cargo run            # démarre le serveur (port 8080 par défaut, base de test 5434)
 
 # Vérification de la route de santé
 curl http://127.0.0.1:8080/api/v1/health
@@ -92,7 +90,7 @@ Docker Desktop n'est pas installé. Deux chemins possibles :
 2. Le backend minimal compile — à valider par `cargo build`.
 3. Le serveur backend démarre — à valider par `cargo run`.
 4. Une route de santé répond — `GET /api/v1/health` implémentée.
-5. PostgreSQL démarre et accepte une connexion — **OK** (instance 5433, psql vérifié).
+5. PostgreSQL démarre et accepte une connexion — à valider via `setup-postgres.ps1` (instance 5434).
 6. Le backend peut communiquer avec PostgreSQL — à valider par le test de route.
 7. Une migration initiale peut être appliquée sur une base de test — `0001_initial.sql`
    prête ; validation par le démarrage du serveur.

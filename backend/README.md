@@ -37,13 +37,18 @@ figurer dans le `PATH` au moment du build.
 - Toolchain GNU : `stable-x86_64-pc-windows-gnu` (installée par la
   commande ci-dessous si absente).
 - MinGW-w64 (Scoop) : `C:\Users\dukou\scoop\apps\mingw\current\bin` dans le `PATH`.
-- PostgreSQL de test dédié sur `127.0.0.1:5433` (jamais le service système
-  5432). Bases : `refontiq_enterprise` (dev) et `refontiq_enterprise_test`
+- PostgreSQL 17 de test dédié sur `127.0.0.1:5434` (jamais les services
+  système). Bases : `refontiq_enterprise` (dev) et `refontiq_enterprise_test`
   (tests). Démarrage si l'instance est arrêtée :
 
 ```powershell
-& 'C:\Program Files\PostgreSQL\17\bin\pg_ctl.exe' -D "G:\Projets\REFONTIQ-ENTERPRISE\infrastructure\pg-test\data" -o "-p 5433 -c listen_addresses=127.0.0.1" -w start
+.\setup-postgres.ps1
 ```
+
+Le script utilise uniquement la grappe dédiée du projet, liée à la boucle
+locale, et ne modifie ni n'arrête les services PostgreSQL système. Il crée
+le rôle et la base s'ils sont absents, applique les migrations SQLx puis lance
+les tests Rust. Exécuter PowerShell sans élévation.
 
 ## Commandes (PowerShell)
 
@@ -74,15 +79,14 @@ curl http://127.0.0.1:8080/api/v1/health
 ## Configuration
 
 - `DATABASE_URL` : par défaut
-  `postgres://refontiq@127.0.0.1:5433/refontiq_enterprise_test`.
+  `postgres://refontiq@127.0.0.1:5434/refontiq_enterprise_test`.
 - `BIND_ADDR` : par défaut `127.0.0.1:8080`.
 - `RUST_LOG` : filtre journaux (par défaut `info`).
 
 ## Arrêt propre de l'instance de test (après validation)
 
 ```powershell
-& 'C:\Program Files\PostgreSQL\17\bin\pg_ctl.exe' -D "G:\Projets\REFONTIQ-ENTERPRISE\infrastructure\pg-test\data" -o "-p 5433 -c listen_addresses=127.0.0.1" -w stop
+& 'C:\Program Files\PostgreSQL\17\bin\pg_ctl.exe' -D "G:\Projets\REFONTIQ-ENTERPRISE\infrastructure\pg-test\data" -w stop
 ```
 
-Ne concerne que l'instance de test 5433 ; le service système
-`postgresql-x64-17` (5432) n'est jamais touché.
+Ne concerne que l'instance de test 5434 ; aucun service système n'est touché.

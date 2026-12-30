@@ -5,7 +5,7 @@
 | Composant | Technologie | Remarques |
 |-----------|------------|-----------|
 | **Backend** | Rust (GNU/MinGW toolchain) | Monolithe modulaire, Tokio + Axum + SQLx |
-| **Base de données** | PostgreSQL 17 | Instance de test sur port 5433, production sur port 5432 |
+| **Base de données** | PostgreSQL 17 | Instance de test isolée sur port 5434 |
 | **Frontend** | TypeScript + React 19 + Vite | ESM-only, @vitejs/plugin-react, strict mode |
 | **API** | REST versionnée `/api/v1/` | OpenAPI 3.0, JSON, pagination/filtrage/tri |
 | **Build / Déploiement** | Sans Docker (recommandé pour dev) | Docker disponible en PHASE 10 (production) |
@@ -24,7 +24,7 @@ flowchart TD
 
     subgraph BE ["Backend (Rust + Axum + SQLx)"]
         direction TB
-        C -->|SQLx| D[PostgreSQL:5433 (test) / 5432 (prod)]
+        C -->|SQLx| D[PostgreSQL:5434 (test)]
         C -->|Tracing| E[Tracing/Journaux]
     end
 
