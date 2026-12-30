@@ -5,7 +5,6 @@
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use uuid::Uuid;
 
 // ============================================================================
 // DTOs d'authentification (flux de connexion/déconnexion)
@@ -135,32 +134,18 @@ pub struct RefreshRequest {
     pub refresh_token: String,
 }
 
-/// Response : nouveau access token.
+/// Response : nouveau access token + nouveau refresh token (rotation).
 #[derive(Debug, Clone, Serialize)]
 pub struct RefreshResponse {
     #[serde(rename = "access_token")]
     pub access_token: String,
+    /// Nouveau refresh token issu de la rotation de l'ancienne session.
+    #[serde(rename = "refresh_token")]
+    pub refresh_token: String,
     pub token_type: String,
     pub expires_in: i64,
 }
 
-// ============================================================================
-// DTOs de session (pour audit)
-// ============================================================================
-
-/// Informations de session actives.
-#[derive(Debug, Clone, Serialize)]
-pub struct SessionInfo {
-    /// ID de session (UUID)
-    pub session_id: uuid::Uuid,
-    /// ID de l'utilisateur propriétaire
-    pub user_id: uuid::Uuid,
-    /// Horodatage de création
-    pub created_at: DateTime<Utc>,
-    /// Dernière activité
-    pub last_activity: DateTime<Utc>,
-    /// Adresse IP du client
-    pub ip_address: String,
-    /// User-Agent du navigateur/client
-    pub user_agent: String,
-}
+// Les sessions de refresh tokens sont persistées dans la table
+// `refresh_token_sessions` (migration 0005) et gérées par le
+// `SessionRepository` (module identity::session).

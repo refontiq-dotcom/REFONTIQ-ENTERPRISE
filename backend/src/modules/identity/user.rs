@@ -7,7 +7,9 @@
 //! (mais nécessite PostgreSQL en runtime).
 
 use crate::errors::AppError;
-use crate::modules::identity::dto::{CreateUserRequest, UpdateUserRequest, UserResponse, UserStatus};
+use crate::modules::identity::dto::{
+    CreateUserRequest, UpdateUserRequest, UserResponse, UserStatus,
+};
 use sqlx::postgres::PgRow;
 use sqlx::{FromRow, PgPool, Row};
 use uuid::Uuid;
@@ -107,13 +109,17 @@ impl UserRepository {
     }
 
     /// Création d'un nouvel utilisateur.
-    pub async fn create(&self, req: &CreateUserRequest, password_hash: &str) -> Result<User, AppError> {
+    pub async fn create(
+        &self,
+        req: &CreateUserRequest,
+        password_hash: &str,
+    ) -> Result<User, AppError> {
         sqlx::query_as::<_, User>("INSERT INTO users (email, password_hash, first_name, last_name, team_id, status, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW()) RETURNING id, email, password_hash, first_name, last_name, team_id, status, created_at, updated_at")
             .bind(&req.email)
             .bind(password_hash)
             .bind(&req.first_name)
             .bind(&req.last_name)
-            .bind(&req.team_id)
+            .bind(req.team_id)
             .bind("active")
             .fetch_one(&self.pool)
             .await
@@ -123,9 +129,10 @@ impl UserRepository {
     /// Mise à jour partielle d'un utilisateur.
     pub async fn update(&self, id: Uuid, req: &UpdateUserRequest) -> Result<User, AppError> {
         // On récupère l'utilisateur existant pour appliquer les champs modifiés
-        let existing = self.find_by_id(id).await?.ok_or_else(|| {
-            AppError::not_found(format!("User {}", id))
-        })?;
+        let existing = self
+            .find_by_id(id)
+            .await?
+            .ok_or_else(|| AppError::not_found(format!("User {}", id)))?;
 
         sqlx::query_as::<_, User>("UPDATE users SET first_name = $1, last_name = $2, team_id = $3, status = $4, updated_at = NOW() WHERE id = $5 AND deleted_at IS NULL RETURNING id, email, password_hash, first_name, last_name, team_id, status, created_at, updated_at")
             .bind(req.first_name.as_ref())
@@ -150,11 +157,7 @@ impl UserRepository {
     }
 
     /// Liste les utilisateurs (avec pagination).
-    pub async fn list(
-        &self,
-        limit: i64,
-        offset: i64,
-    ) -> Result<Vec<User>, AppError> {
+    pub async fn list(&self, limit: i64, offset: i64) -> Result<Vec<User>, AppError> {
         sqlx::query_as::<_, User>("SELECT id, email, password_hash, first_name, last_name, team_id, status, created_at, updated_at FROM users WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT $1 OFFSET $2")
             .bind(limit)
             .bind(offset)

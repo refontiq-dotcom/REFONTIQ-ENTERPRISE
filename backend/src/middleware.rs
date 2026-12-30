@@ -1,42 +1,37 @@
-//! Middleware d'authentification et d'autorisation.
+//! Middleware d'authentification et aide à l'autorisation RBAC.
 
 use crate::errors::AppError;
 use crate::modules::access_control::UserRoleRepository;
-use crate::modules::identity::auth::AuthService;
 use axum::{
-    body::Body,
-    extract::{Request, State},
-    http::{header, HeaderMap, StatusCode},
+    extract::{FromRequestParts, Request, State},
+    http::{header, HeaderMap},
     middleware::Next,
-    response::{IntoResponse, Response},
+    response::Response,
 };
 use std::sync::Arc;
 use uuid::Uuid;
 
-/// Claims JWT extraites du token.
+/// Identité de l'utilisateur authentifié (extraite du JWT access token).
 #[derive(Debug, Clone)]
 pub struct AuthUser {
     pub user_id: Uuid,
-    pub email: String,
 }
 
 /// État partagé pour le middleware (cloneable).
 #[derive(Clone)]
 pub struct AuthState {
-    pub pool: sqlx::PgPool,
     pub auth_config: Arc<crate::modules::identity::auth::AuthConfig>,
 }
 
 impl AuthState {
-    pub fn new(pool: sqlx::PgPool) -> Self {
+    pub fn new() -> Self {
         Self {
-            pool,
             auth_config: Arc::new(crate::modules::identity::auth::AuthConfig::default()),
         }
     }
 }
 
-/// Extrait le user_id depuis le header Authorization.
+/// Extrait l'identité utilisateur depuis le header Authorization (JWT access token).
 async fn extract_user_from_token(
     headers: &HeaderMap,
     auth_config: &crate::modules::identity::auth::AuthConfig,
@@ -54,23 +49,13 @@ async fn extract_user_from_token(
 
     Ok(Some(AuthUser {
         user_id: claims.sub,
-        email: claims.email,
     }))
 }
 
-/// Middleware d'authentification optionnelle (attache l'utilisateur s'il y a un token valide).
-pub async fn optional_auth_middleware(
-    State(state): State<AuthState>,
-    mut request: Request,
-    next: Next,
-) -> Response {
-    if let Ok(Some(auth_user)) = extract_user_from_token(request.headers(), &state.auth_config).await {
-        request.extensions_mut().insert(auth_user);
-    }
-    next.run(request).await
-}
-
 /// Middleware d'authentification requise (rejette si pas de token valide).
+///
+/// Insère [`AuthUser`] dans les extensions du requête, lisibles par les
+/// handlers via l'extracteur [`AuthUser`].
 pub async fn required_auth_middleware(
     State(state): State<AuthState>,
     mut request: Request,
@@ -84,36 +69,57 @@ pub async fn required_auth_middleware(
     Ok(next.run(request).await)
 }
 
-/// Middleware d'autorisation par permission.
-pub async fn require_permission_middleware(
-    State(state): State<AuthState>,
-    request: Request,
-    next: Next,
-) -> Result<Response, AppError> {
-    // Récupérer la permission requise depuis les extensions (définie par le router)
-    let permission_code = request
-        .extensions()
-        .get::<String>()
-        .cloned()
-        .ok_or_else(|| AppError::internal("Permission code not set in middleware"))?;
+/// Extracteur : récupère l'identité authentifiée insérée par le middleware.
+///
+/// ```ignore
+/// async fn handler(State(state): State<AppState>, auth_user: AuthUser) { ... }
+/// ```
+///
+/// Un handler exposé sans passer par [`required_auth_middleware`] (ou sans
+/// token) rejettera la requête avec une 401.
+impl<S> FromRequestParts<S> for AuthUser
+where
+    S: Send + Sync,
+{
+    type Rejection = AppError;
 
-    // Récupérer l'utilisateur authentifié
-    let auth_user = request.extensions().get::<AuthUser>()
-        .ok_or_else(|| AppError::unauthorized("Authentification requise"))?
-        .clone();
-
-    // Vérifier la permission
-    let repo = UserRoleRepository::new(state.pool);
-    let has_perm = repo.user_has_permission(auth_user.user_id, &permission_code).await?;
-
-    if !has_perm {
-        return Err(AppError::unauthorized(format!("Permission requise : {}", permission_code)));
+    async fn from_request_parts(
+        parts: &mut axum::http::request::Parts,
+        _state: &S,
+    ) -> Result<Self, Self::Rejection> {
+        parts
+            .extensions
+            .get::<AuthUser>()
+            .cloned()
+            .ok_or_else(|| AppError::unauthorized("Authentification requise"))
     }
-
-    Ok(next.run(request).await)
 }
 
-/// Extracteur pour récupérer l'utilisateur authentifié dans les handlers.
-pub async fn get_auth_user(request: &Request) -> Option<AuthUser> {
-    request.extensions().get::<AuthUser>().cloned()
+/// Force une permission RBAC côté serveur, route par route.
+///
+/// À appeler en première ligne de chaque handler protégé :
+///
+/// ```ignore
+/// middleware::enforce_permission(state.pool(), &auth_user, "user:read").await?;
+/// ```
+///
+/// Un utilisateur sans la permission reçoit une 401 explicite
+/// « Permission requise : <code> ». Le frontend ne fait que refléter
+/// l'autorisation décidée ici, côté serveur.
+pub async fn enforce_permission(
+    pool: &sqlx::PgPool,
+    auth_user: &AuthUser,
+    permission_code: &str,
+) -> Result<(), AppError> {
+    let repo = UserRoleRepository::new(pool.clone());
+    let has_perm = repo
+        .user_has_permission(auth_user.user_id, permission_code)
+        .await?;
+
+    if !has_perm {
+        return Err(AppError::unauthorized(format!(
+            "Permission requise : {permission_code}"
+        )));
+    }
+    Ok(())
 }

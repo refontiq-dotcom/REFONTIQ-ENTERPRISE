@@ -18,7 +18,7 @@ export interface UserInfo {
   status: string;
 }
 export interface RefreshRequest { refresh_token: string; }
-export interface RefreshResponse { access_token: string; token_type: string; expires_in: number; }
+export interface RefreshResponse { access_token: string; refresh_token: string; token_type: string; expires_in: number; }
 
 export interface Permission { id: string; code: string; description: string; module: string; action: string; created_at: string; }
 export interface Role { id: string; name: string; description: string; created_at: string; }

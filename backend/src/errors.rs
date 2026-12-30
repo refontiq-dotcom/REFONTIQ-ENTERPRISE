@@ -44,10 +44,26 @@ impl IntoResponse for AppError {
         let (status, code, message) = match &self {
             AppError::Unauthorized(m) => (StatusCode::UNAUTHORIZED, "unauthorized", m.clone()),
             AppError::NotFound(m) => (StatusCode::NOT_FOUND, "not_found", m.clone()),
-            AppError::Db(_) => (StatusCode::BAD_GATEWAY, "database_error", "erreur de base de données".to_string()),
-            AppError::Json(_) => (StatusCode::INTERNAL_SERVER_ERROR, "serialization_error", "erreur de sérialisation".to_string()),
-            AppError::Internal(m) => (StatusCode::INTERNAL_SERVER_ERROR, "internal_error", m.clone()),
+            AppError::Db(_) => (
+                StatusCode::BAD_GATEWAY,
+                "database_error",
+                "erreur de base de données".to_string(),
+            ),
+            AppError::Json(_) => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "serialization_error",
+                "erreur de sérialisation".to_string(),
+            ),
+            AppError::Internal(m) => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "internal_error",
+                m.clone(),
+            ),
         };
-        (status, Json(json!({ "error": { "code": code, "message": message } }))).into_response()
+        (
+            status,
+            Json(json!({ "error": { "code": code, "message": message } })),
+        )
+            .into_response()
     }
 }

@@ -10,6 +10,8 @@
 //! - la **déconnexion effective** : `/auth/logout` révoque toutes les sessions de
 //!   l'utilisateur côté serveur.
 
+#![allow(dead_code)]
+
 use crate::errors::AppError;
 use chrono::{DateTime, Utc};
 use sqlx::PgPool;
@@ -82,11 +84,12 @@ impl SessionRepository {
 
     /// Nettoie les sessions expirées depuis plus de 30 jours.
     pub async fn prune(&self) -> Result<u64, AppError> {
-        let result =
-            sqlx::query("DELETE FROM refresh_token_sessions WHERE expires_at < now() - INTERVAL '30 days'")
-                .execute(&self.pool)
-                .await
-                .map_err(AppError::from)?;
+        let result = sqlx::query(
+            "DELETE FROM refresh_token_sessions WHERE expires_at < now() - INTERVAL '30 days'",
+        )
+        .execute(&self.pool)
+        .await
+        .map_err(AppError::from)?;
         Ok(result.rows_affected())
     }
 

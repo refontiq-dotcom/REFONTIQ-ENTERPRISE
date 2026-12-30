@@ -36,6 +36,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const response = await authApi.refresh(storedRefreshToken);
       setAccessToken(response.access_token);
       localStorage.setItem('access_token', response.access_token);
+      if (response.refresh_token) {
+        localStorage.setItem('refresh_token', response.refresh_token);
+      }
     } catch (error) {
       clearSession();
       throw error;
@@ -54,6 +57,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setUser(JSON.parse(storedUser) as UserInfo);
             setAccessToken(response.access_token);
             localStorage.setItem('access_token', response.access_token);
+            if (response.refresh_token) {
+              localStorage.setItem('refresh_token', response.refresh_token);
+            }
           }
         } catch {
           if (active) clearSession();
