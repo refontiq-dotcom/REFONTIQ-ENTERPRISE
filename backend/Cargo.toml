@@ -22,10 +22,10 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 dotenvy = "0.15"
 thiserror = "2"
-base64 = "0.22"
 bcrypt = "0.19"
 chrono = { version = "0.4", features = ["serde"] }
 uuid = { version = "1", features = ["v4", "serde"] }
+jsonwebtoken = "9"
 
 [profile.release]
 lto = true
