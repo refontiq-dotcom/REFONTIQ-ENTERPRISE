@@ -94,6 +94,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/teams/{team_id}/employees", get(list_employees).post(create_employee))
         .route("/api/v1/employees/{id}", get(get_employee).put(update_employee).delete(delete_employee))
         .route("/api/v1/users/{user_id}/employee", get(get_employee_by_user))
+        // Users CRUD (gestion des utilisateurs)
+        .route("/api/v1/users", get(list_users).post(create_user))
+        .route("/api/v1/users/{id}", get(get_user).put(update_user).delete(delete_user))
         // Admin routes (check permission in handler)
         .route("/api/v1/admin/stats", get(admin_stats))
         .with_state(state.clone())
@@ -384,6 +387,61 @@ async fn check_user_permission(
     let repo = modules::access_control::UserRoleRepository::new(state.pool().clone());
     let has_perm = repo.user_has_permission(user_id, &permission_code).await?;
     Ok(Json(serde_json::json!({ "has_permission": has_perm })))
+}
+
+// ============================================================================
+// Handlers Users CRUD
+// ============================================================================
+
+async fn list_users(
+    State(state): State<AppState>,
+    Query(params): Query<std::collections::HashMap<String, String>>,
+) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
+    let repo = modules::identity::user::UserRepository::new(state.pool().clone());
+    let limit = params.get("limit").and_then(|v| v.parse().ok()).unwrap_or(50).min(100);
+    let offset = params.get("offset").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let users = repo.list(limit, offset).await?;
+    let responses: Vec<serde_json::Value> = users.iter().map(|u| serde_json::to_value(u.to_response()).unwrap()).collect();
+    Ok(Json(serde_json::to_value(responses).unwrap()))
+}
+
+async fn get_user(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
+    let repo = modules::identity::user::UserRepository::new(state.pool().clone());
+    let user = repo.find_by_id(id).await?.ok_or_else(|| crate::errors::AppError::not_found("User"))?;
+    Ok(Json(serde_json::to_value(user.to_response()).unwrap()))
+}
+
+async fn create_user(
+    State(state): State<AppState>,
+    Json(req): Json<modules::identity::dto::CreateUserRequest>,
+) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
+    let password_hash = bcrypt::hash(&req.password, bcrypt::DEFAULT_COST)
+        .map_err(|e| crate::errors::AppError::internal(format!("erreur de hachage du mot de passe : {e}")))?;
+    let repo = modules::identity::user::UserRepository::new(state.pool().clone());
+    let user = repo.create(&req, &password_hash).await?;
+    Ok(Json(serde_json::to_value(user.to_response()).unwrap()))
+}
+
+async fn update_user(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+    Json(req): Json<modules::identity::dto::UpdateUserRequest>,
+) -> Result<Json<serde_json::Value>, crate::errors::AppError> {
+    let repo = modules::identity::user::UserRepository::new(state.pool().clone());
+    let user = repo.update(id, &req).await?;
+    Ok(Json(serde_json::to_value(user.to_response()).unwrap()))
+}
+
+async fn delete_user(
+    State(state): State<AppState>,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, crate::errors::AppError> {
+    let repo = modules::identity::user::UserRepository::new(state.pool().clone());
+    repo.delete(id).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 // ============================================================================

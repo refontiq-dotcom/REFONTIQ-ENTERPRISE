@@ -77,6 +77,8 @@ pub enum UserStatus {
 pub struct CreateUserRequest {
     /// Email unique
     pub email: String,
+    /// Mot de passe en clair (haché BCrypt avant stockage)
+    pub password: String,
     /// Nom de famille
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_name: Option<String>,

@@ -163,6 +163,35 @@ export interface UpdateEmployeeRequest {
   team_id?: string;
 }
 
+// User management types
+export interface User {
+  id: string;
+  email: string;
+  first_name: string | null;
+  last_name: string | null;
+  full_name: string | null;
+  team_id: string | null;
+  status: 'active' | 'inactive' | 'pending' | 'suspended';
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CreateUserRequest {
+  email: string;
+  password: string;
+  first_name?: string;
+  last_name?: string;
+  team_id?: string;
+}
+
+export interface UpdateUserRequest {
+  first_name?: string;
+  last_name?: string;
+  team_id?: string;
+  status?: 'active' | 'inactive' | 'pending' | 'suspended';
+}
+
+// AdminStats
 export interface AdminStats {
   users: number;
   companies: number;

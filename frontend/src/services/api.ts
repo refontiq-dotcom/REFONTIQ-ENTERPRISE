@@ -121,6 +121,27 @@ export const rolesApi = {
 };
 
 export const usersApi = {
+  list: (params?: { limit?: number; offset?: number }) =>
+    fetchApi<import('@/types/api').User[]>('/users', { params }),
+
+  get: (id: string) =>
+    fetchApi<import('@/types/api').User>(`/users/${id}`),
+
+  create: (data: import('@/types/api').CreateUserRequest) =>
+    fetchApi<import('@/types/api').User>('/users', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+
+  update: (id: string, data: import('@/types/api').UpdateUserRequest) =>
+    fetchApi<import('@/types/api').User>(`/users/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+
+  delete: (id: string) =>
+    fetchApi<void>(`/users/${id}`, { method: 'DELETE' }),
+
   getRoles: (userId: string) =>
     fetchApi<import('@/types/api').Role[]>(`/users/${userId}/roles`),
 
