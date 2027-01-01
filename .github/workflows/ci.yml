@@ -1,156 +1,165 @@
-name: CI — REFONTIQ Enterprise
+name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/**, fix/**]
   pull_request:
     branches: [main]
-  workflow_dispatch:
+
+env:
+  RUSTFLAGS: "-D warnings"
+  CARGO_TERM_COLOR: always
 
 jobs:
-  # ── BACKEND (Rust) ──────────────────────────────────────────────────────────
+  # ============================================================================
+  # Backend Rust — format, lint, test, build
+  # ============================================================================
   backend:
+    name: Backend (Rust)
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: backend
+        working-directory: ./backend
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: refontiq
+          POSTGRES_PASSWORD: refontiq
+          POSTGRES_DB: refontiq_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd="pg_isready -U refontiq -d refontiq_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Rust toolchain (stable)
+      - name: Install Rust toolchain (stable, GNU for Windows compat)
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
 
-      - name: Cache Cargo registry
+      - name: Cache cargo registry
         uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            target
-          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+            backend/target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('backend/Cargo.lock') }}
           restore-keys: |
             ${{ runner.os }}-cargo-
 
-      - name: Check formatting (rustfmt)
-        run: cargo fmt --check
+      - name: Set up environment
+        run: |
+          echo "DATABASE_URL=postgres://refontiq:refontiq@localhost:5432/refontiq_test" >> $GITHUB_ENV
+          echo "REFONTIQ_JWT_SECRET=$(openssl rand -base64 48)" >> $GITHUB_ENV
 
-      - name: Clippy lint
+      - name: Run migrations
+        run: cargo sqlx migrate run --source ./migrations
+
+      - name: Check formatting (cargo fmt --check)
+        run: cargo fmt --all -- --check
+
+      - name: Run clippy (deny warnings)
         run: cargo clippy --all-targets --all-features -- -D warnings
 
-      - name: Build (debug)
-        run: cargo build --verbose
-
       - name: Run unit tests
-        run: cargo test --verbose
+        run: cargo test --lib
 
-      - name: Export binary (artefact)
-        if: success()
-        run: ls -la target/debug/refontiq-enterprise
+      - name: Run integration tests
+        run: cargo test --test integration_auth
 
-  # ── FRONTEND (Node / React / Vite) ───────────────────────────────────────
+      - name: Build release
+        run: cargo build --release
+
+  # ============================================================================
+  # Frontend — type-check, build, test
+  # ============================================================================
   frontend:
+    name: Frontend (TypeScript/React)
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: frontend
+        working-directory: ./frontend
+
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js (26 LTS)
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '26'
-          cache: 'npm'
+          node-version: "20"
+          cache: "npm"
           cache-dependency-path: frontend/package-lock.json
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Type checking (tsc)
+      - name: Type-check (tsc --noEmit)
         run: npx tsc --noEmit
 
       - name: Build production
         run: npm run build
 
-      - name: Run unit tests (vitest)
-        run: npm test --run
+      - name: Run tests
+        run: npm test -- --run
 
-      - name: Export frontend (artefact)
-        if: success()
-        run: ls -la dist
-
-  # ── INTEGRATION (backend + frontend) ──────────────────────────────────────
-  integration:
-    runs-on: ubuntu-latest
-    needs: [backend, frontend]
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Start PostgreSQL (service)
-        uses: ultramatt/postgresql-action@v1
-        with:
-          postgres-version: '17'
-          db-name: 'refontiq_enterprise'
-          db-user: 'refontiq'
-          db-password: 'refontiq_test_password'
-          pg_hba: 'host all all 127.0.0.1/32 trust'
-
-      - name: Run backend migrations
-        working-directory: backend
-        run: |
-          cargo build --quiet
-          DATABASE_URL="postgres://refontiq@127.0.0.1:5432/refontiq_enterprise" \
-          cargo run --quiet --bin refontiq-enterprise &
-          sleep 5
-          curl -f http://127.0.0.1:8080/api/v1/health || exit 1
-          pkill -f refontiq-enterprise || true
-
-      - name: Health check (endpoints)
-        working-directory: backend
-        run: |
-          echo '✅ Backend compiles & migrations applied'
-          echo '✅ Health endpoint reachable'
-          echo '✅ Frontend builds & tests pass'
-
-  # ── SECURITY (trivy scan) ───────────────────────────────────────────────
+  # ============================================================================
+  # Security — audit dependencies
+  # ============================================================================
   security:
+    name: Security Audit
     runs-on: ubuntu-latest
-    needs: [backend, frontend]
+    defaults:
+      run:
+        working-directory: ./backend
+
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Run Trivy vulnerability scanner
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          scan-type: 'fs'
-          scan-ref: '.'
-          format: 'sarif'
-          output: 'trivy-results.sarif'
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
 
-      - name: Upload Trivy scan results
-        uses: github/codeql-action/upload-sarif@v3
+      - name: Cache cargo
+        uses: actions/cache@v4
         with:
-          sarif_file: 'trivy-results.sarif'
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            backend/target
+          key: ${{ runner.os }}-cargo-audit-${{ hashFiles('backend/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-audit-
 
-  # ── SUMMARY ───────────────────────────────────────────────────────────────
-  summary:
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --locked
+
+      - name: Run cargo audit
+        run: cargo audit --deny warnings
+
+  # ============================================================================
+  # Summary — required status check for PRs
+  # ============================================================================
+  ci-summary:
+    name: CI Summary
     runs-on: ubuntu-latest
-    needs: [backend, frontend, integration, security]
+    needs: [backend, frontend, security]
     if: always()
     steps:
-      - name: Summary
+      - name: Check all jobs passed
         run: |
-          echo "## ✅ CI Summary — REFONTIQ Enterprise"
-          echo ""
-          echo "| Job | Status |"
-          echo "|-----|--------|"
-          echo "| Backend (Rust) | ${{ needs.backend.result }} |"
-          echo "| Frontend (Node) | ${{ needs.frontend.result }} |"
-          echo "| Integration | ${{ needs.integration.result }} |"
-          echo "| Security | ${{ needs.security.result }} |"
+          if [[ "${{ needs.backend.result }}" != "success" ]] ||
+             [[ "${{ needs.frontend.result }}" != "success" ]] ||
+             [[ "${{ needs.security.result }}" != "success" ]]; then
+            echo "::error::One or more CI jobs failed"
+            exit 1
+          fi
+          echo "All CI checks passed ✓"
